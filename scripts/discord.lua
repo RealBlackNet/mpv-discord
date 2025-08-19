@@ -1,3 +1,4 @@
+-- https://github.com/CosmicPredator/mpv-discord
 local msg = require("mp.msg")
 local opts = require("mp.options")
 local utils = require("mp.utils")
@@ -10,8 +11,7 @@ local options = {
 	socket_path = "/tmp/mpvsocket",
 	use_static_socket_path = true,
 	autohide_threshold = 0,
-	discord_token = "",
-	tinyurl_token = "",
+	copyparty_url = "",
 }
 opts.read_options(options, "discord")
 
@@ -20,7 +20,7 @@ if options.binary_path == "" then
 	os.exit(1)
 end
 
-function file_exists(path) -- fix(#23): use this instead of utils.file_info
+local function file_exists(path)
 	local f = io.open(path, "r")
 	if f ~= nil then
 		io.close(f)
@@ -64,8 +64,7 @@ local function start()
 				options.binary_path,
 				socket_path,
 				options.client_id,
-				options.discord_token or "",
-				options.tinyurl_token or "",
+				options.copyparty_url or "",
 			},
 		}, function() end)
 		msg.info("launched subprocess")
@@ -73,7 +72,7 @@ local function start()
 	end
 end
 
-function stop()
+local function stop()
 	mp.abort_async_command(cmd)
 	cmd = nil
 	msg.info("aborted subprocess")

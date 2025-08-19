@@ -30,6 +30,7 @@ type ActivityMain struct {
 	Assets  struct {
 		LargeImage string `json:"large_image,omitempty"`
 		LargeText  string `json:"large_text,omitempty"`
+		LargeUrl   string `json:"large_url,omitempty"`
 		SmallImage string `json:"small_image,omitempty"`
 		SmallText  string `json:"small_text,omitempty"`
 	} `json:"assets,omitempty"`
@@ -46,4 +47,8 @@ type ActivityMain struct {
 		Start int64 `json:"start,omitempty"`
 		End   int64 `json:"end,omitempty"`
 	} `json:"timestamps,omitempty"`
+	Buttons []struct {
+		ButtonLabel string `json:"label,omitempty"`
+		ButtonUrl   string `json:"url,omitempty"`
+	} `json:"buttons,omitempty"`
 }

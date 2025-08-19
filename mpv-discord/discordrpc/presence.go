@@ -7,8 +7,13 @@ type Activity struct {
 	Type           int64
 	LargeImageKey  string
 	LargeImageText string
+	LargeImageUrl  string
 	SmallImageKey  string
 	SmallImageText string
+	SmallImageUrl  string
+
+	ButtonLabel string
+	ButtonUrl   string
 
 	Party      *ActivityParty
 	Secrets    *ActivitySecrets
