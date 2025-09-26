@@ -12,8 +12,11 @@ type Activity struct {
 	SmallImageText string
 	SmallImageUrl  string
 
-	ButtonLabel string
-	ButtonUrl   string
+	Button1Label string
+	Button1Url   string
+
+	Button2Label string
+	Button2Url   string
 
 	Party      *ActivityParty
 	Secrets    *ActivitySecrets

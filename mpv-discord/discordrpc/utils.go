@@ -46,16 +46,17 @@ func mapActivityMainPayload(activity Activity) *payloads.ActivityMain {
 	payload.Assets.SmallImage = activity.SmallImageKey
 	payload.Assets.SmallText = activity.SmallImageText
 
-	if activity.ButtonUrl != "" {
-
-		payload.Buttons = []struct {
-			ButtonLabel string `json:"label,omitempty"`
-			ButtonUrl   string `json:"url,omitempty"`
-		}{
-			//TODO: Add song url to button
-			//{ButtonLabel: "Listen", ButtonUrl: "https://google.com"},
-			//{ButtonLabel: "Listen", ButtonUrl: "https://google.com"},
-		}
+	if activity.Button1Label != "" && activity.Button1Url != "" {
+		payload.Buttons = append(payload.Buttons, struct {
+			ButtonLabel string "json:\"label,omitempty\""
+			ButtonUrl   string "json:\"url,omitempty\""
+		}{activity.Button1Label, activity.Button1Url})
+	}
+	if activity.Button2Label != "" && activity.Button2Url != "" {
+		payload.Buttons = append(payload.Buttons, struct {
+			ButtonLabel string "json:\"label,omitempty\""
+			ButtonUrl   string "json:\"url,omitempty\""
+		}{activity.Button2Label, activity.Button2Url})
 	}
 
 	if activity.Party != nil {

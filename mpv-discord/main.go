@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -9,6 +11,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"syscall"
@@ -19,19 +22,36 @@ import (
 )
 
 var (
-	client       *mpvrpc.Client
-	presence     *discordrpc.Presence
-	copypartyUrl string
+	client                      *mpvrpc.Client
+	presence                    *discordrpc.Presence
+	music_bot_id                string
+	movie_bot_id                string
+	copypartyBaseUrl            string
+	copypartyLogin              string
+	copypartyParams             string
+	copypartyAlbumArtFolder     string
+	copypartyMusicLibraryFolder string
+	localMusicLibraryPath       string
 )
 var urls = map[string]string{}
+var fileUrls = map[string]string{}
+var albumUrls = map[string]string{}
 
 func init() {
 	log.SetOutput(os.Stdout)
 	log.SetFlags(log.Lmsgprefix)
 
 	client = mpvrpc.NewClient()
-	presence = discordrpc.NewPresence(os.Args[2])
-	copypartyUrl = os.Args[3]
+	movie_bot_id = os.Args[2]
+	music_bot_id = os.Args[3]
+
+	copypartyBaseUrl = os.Args[4]
+	copypartyLogin = os.Args[5]
+	copypartyParams = os.Args[6]
+	copypartyAlbumArtFolder = os.Args[7]
+	copypartyMusicLibraryFolder = os.Args[8]
+	localMusicLibraryPath = os.Args[9]
+
 }
 
 var currTime int64 = time.Now().Local().UnixMilli()
@@ -52,8 +72,8 @@ func getCoverPath(path string) (coverPath string, err error) {
 	return "", fmt.Errorf("no cover image found in %s", path)
 }
 
-func getAlbumUrl(path string) (tinyUrl string, err error) {
-	if copypartyUrl == "" {
+func getAlbumArtUrl(path string) (tinyUrl string, err error) {
+	if copypartyBaseUrl == "" {
 		return "", errors.New("provide url to upload album covers")
 	}
 	coverPath, err := getCoverPath(path)
@@ -65,7 +85,7 @@ func getAlbumUrl(path string) (tinyUrl string, err error) {
 		return existsUrl, nil
 	}
 
-	url, err := UploadImageToCopyparty(copypartyUrl, coverPath)
+	url, err := UploadImageToCopyparty(coverPath)
 	if err != nil {
 		log.Println("Error getting url:", err)
 		return "", err
@@ -74,7 +94,80 @@ func getAlbumUrl(path string) (tinyUrl string, err error) {
 	return url, nil
 }
 
-func UploadImageToCopyparty(copypartyUrl string, coverPath string) (url string, err error) {
+func getFileUrl(relativePath string) (FileUrl string) {
+
+	if existsUrl, ok := fileUrls[relativePath]; ok {
+		return existsUrl
+	}
+	a := share(relativePath)
+	fileUrls[relativePath] = a
+	return a
+
+}
+func share(relativePath string) (shareUrl string) {
+	// create share and get link
+	reqUrl := copypartyBaseUrl
+	if copypartyLogin != "" {
+		reqUrl += "?" + copypartyLogin
+	} else {
+		reqUrl += "?"
+	}
+	reqUrl += "&share"
+
+	httpclient := &http.Client{}
+	randBytes := make([]byte, 4)
+	rand.Read(randBytes)
+	relPath := copypartyMusicLibraryFolder + "/" + relativePath + "/"
+	a := fmt.Sprintf("{\"k\":\"%s\",\"vp\":[\"%s\"],\"pw\":\"\",\"exp\":\"60\",\"perms\":[\"read\"]}", hex.EncodeToString(randBytes), relPath)
+	var data = strings.NewReader(a)
+	req, err := http.NewRequest("POST", reqUrl, data)
+	if err != nil {
+		log.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "text/plain")
+	resp, err := httpclient.Do(req)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer resp.Body.Close()
+	bodyText, err := io.ReadAll(resp.Body)
+	if err != nil {
+		log.Fatal(err)
+	}
+	r, ok := strings.CutPrefix(string(bodyText), "created share:")
+	r = strings.TrimSpace(r)
+	if ok {
+		return r
+	} else {
+		return ""
+	}
+}
+func getAlbumUrl(relativePath string) (AlbumUrl string) {
+
+	relativePath = filepath.Dir(relativePath)
+	if existsUrl, ok := albumUrls[relativePath]; ok {
+		return existsUrl
+	}
+
+	a := share(relativePath)
+
+	albumUrls[relativePath] = a
+	return a
+}
+
+func UploadImageToCopyparty(coverPath string) (url string, err error) {
+	uploadUrl := copypartyBaseUrl
+	if copypartyAlbumArtFolder != "" {
+		uploadUrl += copypartyAlbumArtFolder + "?"
+	} else {
+		uploadUrl += "?"
+	}
+	if copypartyLogin != "" {
+		uploadUrl += copypartyLogin + "&"
+	}
+	if copypartyParams != "" {
+		uploadUrl += copypartyParams
+	}
 
 	if err != nil {
 		return "", err
@@ -90,7 +183,7 @@ func UploadImageToCopyparty(copypartyUrl string, coverPath string) (url string, 
 	part, _ := writer.CreateFormFile("f", "cover.png")
 	io.Copy(part, file)
 	writer.Close()
-	req, _ := http.NewRequest("POST", copypartyUrl, body)
+	req, _ := http.NewRequest("POST", uploadUrl, body)
 	req.Header.Add("Content-Type", writer.FormDataContentType())
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -120,11 +213,11 @@ func getActivity() (activity discordrpc.Activity, err error) {
 	// Large Image
 	path := getPropertyString("path")
 	path = path[0:strings.LastIndex(path, "/")]
-	url, err := getAlbumUrl(path)
+	url, err := getAlbumArtUrl(path)
 	if err == nil && url != "" {
 		activity.LargeImageKey = url
 		//activity.LargeImageUrl = url  // optionally provide url to the album art via clicking on album art in discord
-		activity.ButtonUrl = url
+		activity.Button1Url = url
 	} else {
 		activity.LargeImageKey = "mpv"
 	}
@@ -193,6 +286,21 @@ func getActivity() (activity discordrpc.Activity, err error) {
 				activity.SmallImageText += fmt.Sprintf(" [%d/%d]", int(ppos.(float64)), int(pcount.(float64)))
 			}
 		}
+	} else { //listening
+
+		filePath, libraryFound := strings.CutPrefix(getPropertyString("path"), localMusicLibraryPath)
+		if libraryFound {
+			fileUrl := getFileUrl(filePath)
+			if fileUrl != "" {
+				activity.Button1Url = fileUrl
+				activity.Button1Label = "Listen to song"
+			}
+			albumUrl := getAlbumUrl(filePath)
+			if albumUrl != "" {
+				activity.Button2Url = albumUrl + "?imgs"
+				activity.Button2Label = "View album"
+			}
+		}
 	}
 
 	// Timestamps
@@ -251,6 +359,19 @@ func main() {
 	}()
 
 	openClient()
+
+	getProperty := func(key string) (prop interface{}) {
+		prop, _ = client.GetProperty(key)
+		return
+	}
+	metaArtist := getProperty("metadata/by-key/Artist")
+	if metaArtist != nil {
+		presence = discordrpc.NewPresence(music_bot_id)
+
+	} else {
+		presence = discordrpc.NewPresence(movie_bot_id)
+
+	}
 	go openPresence()
 
 	for range time.Tick(time.Second) {

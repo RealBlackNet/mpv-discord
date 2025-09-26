@@ -6,12 +6,23 @@ local utils = require("mp.utils")
 local options = {
 	key = "D",
 	active = true,
-	client_id = "1328997690339758141",
+	client_id_movie = "1328997690339758141",
+	client_id_music = "1328997690339758141",
 	binary_path = "",
 	socket_path = "/tmp/mpvsocket",
 	use_static_socket_path = true,
 	autohide_threshold = 0,
-	copyparty_url = "",
+	copyparty_base_url="",
+	copyparty_login="",
+	copyparty_params="",
+	copyparty_album_art_folder="",
+	copyparty_music_library_folder="",
+	local_music_library_path="",
+
+
+
+
+
 }
 opts.read_options(options, "discord")
 
@@ -63,8 +74,14 @@ local function start()
 			args = {
 				options.binary_path,
 				socket_path,
-				options.client_id,
-				options.copyparty_url or "",
+				options.client_id_movie,
+				options.client_id_music,
+				options.copyparty_base_url or "",
+				options.copyparty_login or "",
+				options.copyparty_params or "",
+				options.copyparty_album_art_folder or "",
+				options.copyparty_music_library_folder or "",
+				options.local_music_library_path or "",
 			},
 		}, function() end)
 		msg.info("launched subprocess")
